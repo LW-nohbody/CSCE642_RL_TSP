@@ -6,7 +6,7 @@ import torch
 
 from tensordict.tensordict import TensorDict
 
-from rl4co.envs.routing.tsp import TSPEnv
+from rl4co.envs.routing import TSPEnv
 
 
 class customEnv(TSPEnv):
