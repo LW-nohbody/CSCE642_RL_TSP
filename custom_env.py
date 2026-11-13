@@ -12,7 +12,35 @@ from rl4co.envs.routing import TSPEnv
 class customEnv(TSPEnv):
     @static method
     def _step(td: TensorDict) -> TensorDict:
-        pass 
+        current_node = td["action"]
+        first_node = current_node if td["i"].all() == 0 else td["first_node"]
+
+        # # Set not visited to 0 (i.e., we visited the node) ## Is of td[action_mask], but with values marked in current_node set to 0 (what values get marked in current node??)
+        available = td["action_mask"].scatter(
+            -1, current_node.unsqueeze(-1).expand_as(td["action_mask"]), 0
+        )
+
+        # We are done there are no unvisited locations
+        done = torch.sum(available, dim=-1) == 0
+
+        # The reward is calculated outside via get_reward for efficiency, so we set it to 0 here
+        reward = torch.zeros_like(done)
+
+        # traffic is randomly assigned 1 or 0 to indicate cities/nodes that have traffic
+        traffic = torch.rand(len(td["action_mask"]))
+
+        td.update(
+            {
+                "first_node": first_node,
+                "current_node": current_node,
+                "i": td["i"] + 1,
+                "action_mask": available,
+                "reward": reward,
+                "done": done,
+                "traffic": traffic,
+            },
+        )
+        return td
     
     def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
         pass 
