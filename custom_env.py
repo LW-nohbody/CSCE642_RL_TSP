@@ -10,7 +10,8 @@ from rl4co.envs.routing import TSPEnv
 
 
 class CustomEnv(TSPEnv):
-    @static method
+
+    @staticmethod
     def _step(td: TensorDict) -> TensorDict:
         current_node = td["action"]
         first_node = current_node if td["i"].all() == 0 else td["first_node"]
@@ -26,8 +27,8 @@ class CustomEnv(TSPEnv):
         # The reward is calculated outside via get_reward for efficiency, so we set it to 0 here
         reward = torch.zeros_like(done)
 
-        # traffic is randomly assigned 1 or 0 to indicate cities/nodes that have traffic
-        traffic = torch.rand(len(td["action_mask"]))
+        rand_values = torch.rand(len(td["action_mask"])) #chooses random values between 1 and 0 for each city
+        traffic = torch.tensor([1 if val >= 0.5 else 0 for val in rand_values]) #Assigns city traffic with prob of 0.5
 
         td.update(
             {
@@ -42,8 +43,8 @@ class CustomEnv(TSPEnv):
         )
         return td
     
-    def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
-        pass 
+    # def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
+    #     pass 
     
-    def _get_reward(self, td: TensorDict, actions: torch.Tensor) -> torch.Tensor: 
-        pass
+    # def _get_reward(self, td: TensorDict, actions: torch.Tensor) -> torch.Tensor: 
+    #     pass
