@@ -43,8 +43,43 @@ class CustomEnv(TSPEnv):
         )
         return td
     
-    # def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
-    #     pass 
+    def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
+        # Initialize locations
+        device = td.device
+        init_locs = td["locs"]
+
+        # We do not enforce loading from self for flexibility
+        num_loc = init_locs.shape[-2]
+
+        # Other variables
+        current_node = torch.zeros((batch_size), dtype=torch.int64, device=device)
+        available = torch.ones(
+            (*batch_size, num_loc), dtype=torch.bool, device=device
+        )  # 1 means not visited, i.e. action is allowed
+        i = torch.zeros((*batch_size, 1), dtype=torch.int64, device=device)
+
+        rand_values = torch.rand(len(available)) #chooses random values between 1 and 0 for each city
+        traffic = torch.tensor([1 if val >= 0.5 else 0 for val in rand_values]) #Assigns city traffic with prob of 0.5
+
+        return TensorDict(
+            {
+                "locs": init_locs,
+                "first_node": current_node,
+                "current_node": current_node,
+                "i": i,
+                "action_mask": available,
+                "reward": torch.zeros((*batch_size, 1), dtype=torch.float32),
+                "traffic": traffic
+            },
+            batch_size=batch_size,
+        )
     
     # def _get_reward(self, td: TensorDict, actions: torch.Tensor) -> torch.Tensor: 
-    #     pass
+    #     if self.check_solution:
+    #         self.check_solution_validity(td, actions)
+
+    #     # Gather locations in order of tour and return distance between them (i.e., -reward)
+    #     locs_ordered = gather_by_index(td["locs"], actions)
+    #     #Get tour_length sums the distances travelled between each city
+    #     #TODO: define a similar function that sums the inverse of the distances (can use get_distance utility function)
+    #     return -get_tour_length(locs_ordered)
