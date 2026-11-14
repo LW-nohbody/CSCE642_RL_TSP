@@ -9,7 +9,7 @@ from tensordict.tensordict import TensorDict
 from rl4co.envs.routing import TSPEnv
 
 
-class customEnv(TSPEnv):
+class CustomEnv(TSPEnv):
     @static method
     def _step(td: TensorDict) -> TensorDict:
         current_node = td["action"]
