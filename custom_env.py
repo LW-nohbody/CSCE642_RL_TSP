@@ -7,7 +7,7 @@ import torch
 from tensordict.tensordict import TensorDict
 
 from rl4co.envs.routing import TSPEnv, TSPGenerator
-from rl4co.utils.ops import gather_by_index, get_distance, get_tour_length
+from rl4co.utils.ops import gather_by_index, get_distance
 
 
 class CustomEnv(TSPEnv):
