@@ -7,6 +7,7 @@ import torch
 from tensordict.tensordict import TensorDict
 
 from rl4co.envs.routing import TSPEnv, TSPGenerator
+from rl4co.utils.ops import gather_by_index, get_distance, get_tour_length
 
 
 class CustomEnv(TSPEnv):
@@ -24,8 +25,8 @@ class CustomEnv(TSPEnv):
         # We are done there are no unvisited locations
         done = torch.sum(available, dim=-1) == 0
 
-        # The reward is calculated outside via get_reward for efficiency, so we set it to 0 here
-        reward = torch.zeros_like(done)
+        # The reward is calculated outside via get_reward for efficiency, so we carry it over from last state here
+        reward = td["reward"]
 
         num_loc = td["locs"].shape[-2]
         rand_values = torch.rand((*(td.batch_size), num_loc)) #chooses random values between 1 and 0 for each city
@@ -76,15 +77,37 @@ class CustomEnv(TSPEnv):
             batch_size=batch_size,
         )
     
-    def _get_reward(self, td: TensorDict, actions: torch.Tensor) -> torch.Tensor: 
-        if self.check_solution:
-            self.check_solution_validity(td, actions)
+    def _get_reward(self, td: TensorDict, actions: torch.Tensor, reward_type) -> torch.Tensor:
+        '''
+            Rewards should be gathered cumulatively for each state (except initial), then at end of the tour, add on the distance from last node to first node
+        '''
 
         # Gather locations in order of tour and return distance between them (i.e., -reward)
         locs_ordered = gather_by_index(td["locs"], actions)
-        #Get tour_length sums the distances travelled between each city
-        #TODO: define a similar function that sums the inverse of the distances (can use get_distance utility function)
-        return -get_tour_length(locs_ordered)
+
+        next_distance = get_distance(locs_ordered[0][-1], locs_ordered[0][-2]) #calculate distance to next node
+        if(td["traffic"][0][actions[0][-1]] == 1): # Check if we experience traffic at next location we travel to
+                next_distance *= 1.5
+    
+        end_distance = 0
+        # Check if a tour is completed (if each node is visited once and only once)
+        if((torch.arange(actions.size(1), out=actions.data.new()).view(1, -1).expand_as(actions) == actions.data.sort(1)[0]).all()): 
+                end_distance = get_distance(locs_ordered[0][0], locs_ordered[0][-1]) # get distance from ending node in tour back to starting node
+                if(td["traffic"][0][actions[0][0]] == 1): # check if we experience traffic at location we travel to
+                    end_distance *= 1.5
+        
+        if(reward_type == "inverse"):
+            inverse_distance = 1/next_distance 
+            if(end_distance != 0) # Can be a problem if end_distance = 0 because we would divide by 0, so need to check first
+                inverse_distance += 1/end_distance
+
+            return td["reward"] + inverse_distance
+        elif(reward_type == "negative"):
+            next_distance += end_distance #no problem is end_distance = 0
+
+            return td["reward"] - next_distance
+    
+
 
 
 def main():
@@ -97,9 +120,17 @@ def main():
     action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1) #action_mask is the probability of selecting each city (in this use) (with city specified by index)
     print("Selected action: ", action)
     state.set("action", action)
-    state = env.step(state)
+    state = env.step(state)["next"]
     print("new state: ", state)
-
+    actions = torch.tensor([[action]])
+    new_action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1)
+    new_state = state.set("action", new_action)
+    new_state = env.step(new_state)["next"]
+    actions = torch.cat([actions, torch.tensor([[new_action]])], dim=-1)
+    print("All selected actions: ", actions)
+    reward = env._get_reward(new_state, actions, "inverse")
+    new_state["reward"] = reward
+    print("One step reward: ", reward)
 
 if __name__ == "__main__":
     main()
