@@ -26,3 +26,8 @@ def train_epoch(batch_size = [1], generator: TSPGenerator = None, policy = None,
         state = next_state
         if(state["done"]):
             break
+    
+    print("epoch's reward: ", state["reward"])
+
+    overall_tour_distance = -1 * env.get_reward(state, actions, "negative") #gets straight forward tour length as sum of distances between each city in tour
+    return overall_tour_distance
