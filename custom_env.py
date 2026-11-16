@@ -11,9 +11,14 @@ from rl4co.utils.ops import gather_by_index, get_distance
 
 
 class CustomEnv(TSPEnv):
+    '''
+    Based on RL4CO's TSP Environment class, with the only changes being redefining the state TensorDict to include a traffic attribute, and for rewards to be updated each step
+    Also altered _get_reward to let the rewards be calculated at each step taking into account that step's Traffic values, and giving options on the reward function to use
+    '''
 
     @staticmethod
     def _step(td: TensorDict) -> TensorDict:
+        # Directly taken from RL4CO's implementation
         current_node = td["action"]
         first_node = current_node if td["i"].all() == 0 else td["first_node"]
 
@@ -26,6 +31,7 @@ class CustomEnv(TSPEnv):
         done = torch.sum(available, dim=-1) == 0
 
         # The reward is calculated outside via get_reward for efficiency, so we carry it over from last state here
+        # Altered implementation below here.
         reward = td["reward"]
 
         num_loc = td["locs"].shape[-2]
@@ -46,6 +52,7 @@ class CustomEnv(TSPEnv):
         return td
     
     def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
+        # Directly taken from RL4CO's implementation
         # Initialize locations
         device = td.device
         init_locs = td["locs"]
@@ -60,6 +67,7 @@ class CustomEnv(TSPEnv):
         )  # 1 means not visited, i.e. action is allowed
         i = torch.zeros((*batch_size, 1), dtype=torch.int64, device=device)
 
+        #Altered implementation below here
         rand_values = torch.rand((*batch_size, num_loc)) #chooses random values between 1 and 0 for each city
         traffic = torch.where(rand_values >= 0.5, 1, 0) #Assigns city traffic with prob of 0.5
 
@@ -81,9 +89,7 @@ class CustomEnv(TSPEnv):
         '''
             Rewards should be gathered cumulatively for each state (except initial), then at end of the tour, add on the distance from last node to first node
         '''
-
-        # Gather locations in order of tour and return distance between them (i.e., -reward)
-        locs_ordered = gather_by_index(td["locs"], actions)
+        locs_ordered = gather_by_index(td["locs"], actions) #Taken from RL4CO's implementation 
 
         next_distance = get_distance(locs_ordered[0][-1], locs_ordered[0][-2]) #calculate distance to next node
         if(td["traffic"][0][actions[0][-1]] == 1): # Check if we experience traffic at next location we travel to
@@ -91,7 +97,7 @@ class CustomEnv(TSPEnv):
     
         end_distance = 0
         # Check if a tour is completed (if each node is visited once and only once)
-        if((torch.arange(actions.size(1), out=actions.data.new()).view(1, -1).expand_as(actions) == actions.data.sort(1)[0]).all()): 
+        if((torch.arange(actions.size(1), out=actions.data.new()).view(1, -1).expand_as(actions) == actions.data.sort(1)[0]).all()): # Taken from RL4CO's implementation to check tour validity
                 end_distance = get_distance(locs_ordered[0][0], locs_ordered[0][-1]) # get distance from ending node in tour back to starting node
                 if(td["traffic"][0][actions[0][0]] == 1): # check if we experience traffic at location we travel to
                     end_distance *= 1.5
