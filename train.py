@@ -22,6 +22,8 @@ def train_epoch(batch_size = [1], generator: TSPGenerator = None, policy = None,
 
         reward = env.get_reward(next_state, actions, reward_type)
         next_state.set("reward", reward)
+        #TODO: update Q function estimates with reward and other Q estimate
+        #TODO: track number of updates between Q resets, and after fixed number of them reset Q for reward calculation to Q for action selection
 
         state = next_state
         if(state["done"]):
@@ -31,3 +33,13 @@ def train_epoch(batch_size = [1], generator: TSPGenerator = None, policy = None,
 
     overall_tour_distance = -1 * env.get_reward(state, actions, "negative") #gets straight forward tour length as sum of distances between each city in tour
     return overall_tour_distance
+
+def main():
+    num_epochs = 20
+    for epoch in range(num_epochs):
+        print(f"---- Epoch {epoch} ----")
+        distance = train_epoch() #TODO: add generator and policy, and specify reward type
+        print("Overall distance: ", distance)
+
+if __name__ == "__main__":
+    main()
