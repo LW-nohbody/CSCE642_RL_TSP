@@ -1,0 +1,21 @@
+# Normalize line endings: store LF in the repo and check out LF everywhere
+# (the project runs in WSL/Linux; Windows editors handle LF fine).
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files: never convert
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.pt binary
+*.pth binary
+*.ckpt binary
+*.npy binary
+*.npz binary
+*.pkl binary

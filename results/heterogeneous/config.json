@@ -1,0 +1,37 @@
+{
+  "quick": false,
+  "methods": [
+    "random",
+    "greedy",
+    "greedy_traffic",
+    "eps_greedy",
+    "double_q",
+    "dqn",
+    "double_dqn",
+    "reinforce"
+  ],
+  "rewards": [
+    "negative",
+    "inverse"
+  ],
+  "num_loc": 20,
+  "num_test": 1000,
+  "seed": 0,
+  "heterogeneous": true,
+  "out": "results/heterogeneous",
+  "eps_greedy_eps": 0.1,
+  "dq_episodes": 2000,
+  "dq_alpha": 0.1,
+  "dq_gamma": 0.9,
+  "dqn_batch_episodes": 1500,
+  "dqn_parallel_envs": 256,
+  "dqn_warmup": 5000,
+  "reward_scale": {
+    "negative": 1.0,
+    "inverse": 0.1
+  },
+  "rf_epochs": 20,
+  "rf_train_size": 50000,
+  "rf_val_size": 2000,
+  "rf_batch_size": 512
+}
