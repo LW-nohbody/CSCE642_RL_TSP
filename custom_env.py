@@ -104,7 +104,7 @@ class CustomEnv(TSPEnv):
         
         if(reward_type == "inverse"):
             inverse_distance = 1/next_distance 
-            if(end_distance != 0) # Can be a problem if end_distance = 0 because we would divide by 0, so need to check first
+            if(end_distance != 0): # Can be a problem if end_distance = 0 because we would divide by 0, so need to check first
                 inverse_distance += 1/end_distance
 
             return td["reward"] + inverse_distance
@@ -126,12 +126,12 @@ def main():
     action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1) #action_mask is the probability of selecting each city (in this use) (with city specified by index)
     print("Selected action: ", action)
     state.set("action", action)
-    state = env.step(state)["next"]
+    state = env._step(state)
     print("new state: ", state)
     actions = torch.tensor([[action]])
     new_action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1)
     new_state = state.set("action", new_action)
-    new_state = env.step(new_state)["next"]
+    new_state = env._step(new_state)
     actions = torch.cat([actions, torch.tensor([[new_action]])], dim=-1)
     print("All selected actions: ", actions)
     reward = env._get_reward(new_state, actions, "inverse")
