@@ -2,6 +2,24 @@ from custom_env import CustomEnv
 from rl4co.envs.routing import TSPGenerator
 import torch
 
+
+def replay(replay_buf, policy, mini_batch=5):
+    probs = torch.zeros(len(replay_buf))
+    probs.fill_(1/len(replay_buf))
+    selected_idx = torch.multinomial(probs, num_samples=mini_batch)
+
+    for idx in selected_idx:
+        state, action, reward, next_state, done = replay_buf[idx]
+        target = 0
+        if done:
+            target = reward 
+        else:
+            # replace with target calc from policy, reward + gamma * max(Q target)
+            pass
+        # gradient descent step on Q
+        
+
+
 def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = None, reward_type: str = "negative") -> float:
     #TODO: add replay
     if(env == None or locs == None):
