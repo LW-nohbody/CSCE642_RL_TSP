@@ -68,8 +68,10 @@ class CustomEnv(TSPEnv):
         i = torch.zeros((*batch_size, 1), dtype=torch.int64, device=device)
 
         #Altered implementation below here
+        p_traffic = torch.rand((*batch_size, num_loc)) # each city has own probability to not experience traffic
         rand_values = torch.rand((*batch_size, num_loc)) #chooses random values between 1 and 0 for each city
-        traffic = torch.where(rand_values >= 0.5, 1, 0) #Assigns city traffic with prob of 0.5
+        diff = torch.sub(rand_values, p_traffic) #rand - p_traffic
+        traffic = torch.where(diff >= 0, 1, 0) # rand - p_traffic > 0 == rand > p_traffic
 
 
         return TensorDict(
@@ -80,6 +82,7 @@ class CustomEnv(TSPEnv):
                 "i": i,
                 "action_mask": available,
                 "reward": torch.zeros((*batch_size, 1), dtype=torch.float32),
+                "p_traffic": p_traffic,
                 "traffic": traffic
             },
             batch_size=batch_size,
