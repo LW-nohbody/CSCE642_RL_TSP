@@ -20,13 +20,13 @@ def replay(replay_buf, policy, mini_batch=5):
         
 
 
-def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = None, reward_type: str = "negative") -> float:
+def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = None, reward_type: str = "negative", p_traffic: td.tensor | None = None) -> float:
     #TODO: add replay
     if(env == None or locs == None):
         print("Must include env and locs arguments")
         return -1
 
-    init_state = env._reset(locs, batch_size) # initialize state, no beginning location chosen yet
+    init_state = env._reset(locs, batch_size, p_traffic) # initialize state, no beginning location chosen yet
     starting_action = torch.multinomial(init_state["action_mask"].float(), 1).squeeze(-1) #TODO: replace with call to policy
     init_state.set("action", starting_action)
     actions = torch.tensor([[starting_action]])
@@ -63,10 +63,11 @@ def main():
     generator = TSPGenerator(num_loc=20, loc_distribution="uniform")
     env = CustomEnv(generator)
     locs = generator._generate(batch_size)
+    p_traffic = torch.rand((*batch_size, locs.shape[-2]))
     for epoch in range(num_epochs):
         print(f"---- Epoch {epoch} ----")
         
-        distance = train_epoch(batch_size, env, locs) #TODO: add generator and policy, and specify reward type
+        distance = train_epoch(batch_size, env, locs, p_traffic) #TODO: add generator and policy, and specify reward type
         print("Overall distance: ", distance)
 
 if __name__ == "__main__":
