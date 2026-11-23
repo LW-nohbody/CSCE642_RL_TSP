@@ -63,7 +63,7 @@ def main():
     generator = TSPGenerator(num_loc=20, loc_distribution="uniform")
     env = CustomEnv(generator)
     locs = generator._generate(batch_size)
-    p_traffic = torch.rand((*batch_size, locs.shape[-2]))
+    p_traffic = torch.rand((*batch_size, locs["locs"].shape[-2]))
     for epoch in range(num_epochs):
         print(f"---- Epoch {epoch} ----")
         

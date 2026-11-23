@@ -52,7 +52,7 @@ class CustomEnv(TSPEnv):
         )
         return td
     
-    def _reset(self, td: TensorDict | None = None, batch_size=None, p_traffic: torch.tensor | None = None) -> TensorDict:
+    def _reset(self, td: TensorDict | None = None, batch_size=None, p_traffic: torch.Tensor | None = None) -> TensorDict:
         # Directly taken from RL4CO's implementation
         # Initialize locations
         device = td.device
@@ -125,7 +125,8 @@ def main():
     generator = TSPGenerator(num_loc=50, loc_distribution="uniform")
     env = CustomEnv(generator)
     locs = generator._generate(BATCH_SIZE)
-    state = env._reset(locs, BATCH_SIZE) 
+    p_traffic = torch.rand((*BATCH_SIZE, locs["locs"].shape[-2]))
+    state = env._reset(locs, BATCH_SIZE, p_traffic) 
     print("Initial state: ", state)
     action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1) #action_mask is the probability of selecting each city (in this use) (with city specified by index)
     print("Selected action: ", action)
