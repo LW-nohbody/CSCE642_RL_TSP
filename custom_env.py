@@ -36,7 +36,8 @@ class CustomEnv(TSPEnv):
 
         num_loc = td["locs"].shape[-2]
         rand_values = torch.rand((*(td.batch_size), num_loc)) #chooses random values between 1 and 0 for each city
-        traffic = torch.where(rand_values >= 0.5, 1, 0) #Assigns city traffic with prob of 0.5
+        diff = torch.sub(rand_values, td["p_traffic"]) #rand - p_traffic
+        traffic = torch.where(diff >= 0, 1, 0) # rand - p_traffic > 0 == rand > p_traffic
 
         td.update(
             {
