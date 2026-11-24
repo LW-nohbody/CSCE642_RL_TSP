@@ -36,7 +36,8 @@ class CustomEnv(TSPEnv):
 
         num_loc = td["locs"].shape[-2]
         rand_values = torch.rand((*(td.batch_size), num_loc)) #chooses random values between 1 and 0 for each city
-        traffic = torch.where(rand_values >= 0.5, 1, 0) #Assigns city traffic with prob of 0.5
+        diff = torch.sub(rand_values, td["p_traffic"]) #rand - p_traffic
+        traffic = torch.where(diff <= 0, 1, 0) # rand - p_traffic < 0 == rand < p_traffic
 
         td.update(
             {
@@ -51,7 +52,7 @@ class CustomEnv(TSPEnv):
         )
         return td
     
-    def _reset(self, td: TensorDict | None = None, batch_size=None) -> TensorDict:
+    def _reset(self, td: TensorDict | None = None, batch_size=None, p_traffic: torch.Tensor | None = None) -> TensorDict:
         # Directly taken from RL4CO's implementation
         # Initialize locations
         device = td.device
@@ -68,10 +69,10 @@ class CustomEnv(TSPEnv):
         i = torch.zeros((*batch_size, 1), dtype=torch.int64, device=device)
 
         #Altered implementation below here
-        p_traffic = torch.rand((*batch_size, num_loc)) # each city has own probability to not experience traffic
+        # p_traffic = torch.rand((*batch_size, num_loc)) # each city has own probability to not experience traffic
         rand_values = torch.rand((*batch_size, num_loc)) #chooses random values between 1 and 0 for each city
         diff = torch.sub(rand_values, p_traffic) #rand - p_traffic
-        traffic = torch.where(diff >= 0, 1, 0) # rand - p_traffic > 0 == rand > p_traffic
+        traffic = torch.where(diff <= 0, 1, 0) # rand - p_traffic < 0 == rand < p_traffic
 
 
         return TensorDict(
@@ -124,7 +125,8 @@ def main():
     generator = TSPGenerator(num_loc=50, loc_distribution="uniform")
     env = CustomEnv(generator)
     locs = generator._generate(BATCH_SIZE)
-    state = env._reset(locs, BATCH_SIZE) 
+    p_traffic = torch.rand((*BATCH_SIZE, locs["locs"].shape[-2]))
+    state = env._reset(locs, BATCH_SIZE, p_traffic) 
     print("Initial state: ", state)
     action = torch.multinomial(state["action_mask"].float(), 1).squeeze(-1) #action_mask is the probability of selecting each city (in this use) (with city specified by index)
     print("Selected action: ", action)

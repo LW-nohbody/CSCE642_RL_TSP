@@ -1,9 +1,13 @@
 from custom_env import CustomEnv
+from custom_policy import DDQN_Policy
 from rl4co.envs.routing import TSPGenerator
 import torch
 
 
-def replay(replay_buf, policy, mini_batch=5):
+GAMMA = 0.9
+RESET_ITERS = 100
+
+def replay(replay_buf, policy: DDQN_Policy, mini_batch=5):
     probs = torch.zeros(len(replay_buf))
     probs.fill_(1/len(replay_buf))
     selected_idx = torch.multinomial(probs, num_samples=mini_batch)
@@ -15,18 +19,19 @@ def replay(replay_buf, policy, mini_batch=5):
             target = reward 
         else:
             # replace with target calc from policy, reward + gamma * max(Q target)
-            pass
+            target = reward + GAMMA * policy.get_target_prediction(state, action)
         # gradient descent step on Q
+        policy.update_network(target)
         
 
 
-def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = None, reward_type: str = "negative") -> float:
+def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = None, reward_type: str = "negative", p_traffic: td.tensor | None = None, n_iters = 0) -> float:
     #TODO: add replay
     if(env == None or locs == None):
         print("Must include env and locs arguments")
         return -1
 
-    init_state = env._reset(locs, batch_size) # initialize state, no beginning location chosen yet
+    init_state = env._reset(locs, batch_size, p_traffic) # initialize state, no beginning location chosen yet
     starting_action = torch.multinomial(init_state["action_mask"].float(), 1).squeeze(-1) #TODO: replace with call to policy
     init_state.set("action", starting_action)
     actions = torch.tensor([[starting_action]])
@@ -45,8 +50,10 @@ def train_epoch(batch_size = [1], env:CustomEnv = None, locs = None, policy = No
         reward = env._get_reward(td=next_state, actions=actions, reward_type=reward_type)
         next_state.set("reward", reward)
         replay_buf = torch.cat([replay_buf, torch.tensor([[state, chosen_action, reward, next_state, next_state["done"]]])], dim=0)
-        #TODO: update Q function estimates with reward and other Q estimate
         #TODO: track number of updates between Q resets, and after fixed number of them reset Q for reward calculation to Q for action selection
+        n_iters += 1
+        if(n_iters >= RESET_ITERS):
+            policy.reset_target()
 
         state = next_state
         if(state["done"]):
@@ -63,10 +70,12 @@ def main():
     generator = TSPGenerator(num_loc=20, loc_distribution="uniform")
     env = CustomEnv(generator)
     locs = generator._generate(batch_size)
+    p_traffic = torch.rand((*batch_size, locs["locs"].shape[-2]))
+    n_iters = 0
     for epoch in range(num_epochs):
         print(f"---- Epoch {epoch} ----")
         
-        distance = train_epoch(batch_size, env, locs) #TODO: add generator and policy, and specify reward type
+        distance = train_epoch(batch_size, env, locs, p_traffic, n_iters) #TODO: add generator and policy, and specify reward type
         print("Overall distance: ", distance)
 
 if __name__ == "__main__":
