@@ -4,28 +4,29 @@ Tabular Double Q-learning for the (stochastic-traffic) TSP.
   * the environment is RL4CO StochasticTSPEnv
   * two tables Q_A / Q_B with the Double Q-learning update
   * only unvisited cities can be chosen
-State = (current city, visited cities). One agent learns one fixed map.
+State = (current city, next city, delay flag of the next city): Q_A[current][next, flag].
+One agent learns one fixed map (its locs, traffic_prob and delay_factor stay the same every episode).
 """
 
 from collections import defaultdict
 
 import numpy as np
 import torch
-from tensordict import TensorDict
 
 
 class DoubleQLearning:
-    def __init__(self, env, locs, options):
+    def __init__(self, env, instance, options):
         self.env = env
-        self.locs = locs.cpu()  # [N, 2] the one map this agent learns
+        self.instance = instance.cpu()  # the one map this agent learns: locs [N, 2], traffic_prob [N], delay_factor [N]
         self.options = options  # alpha, gamma, epsilon
-        self.n = locs.shape[0]
-        self.Q_A = defaultdict(lambda: np.zeros(self.n))
-        self.Q_B = defaultdict(lambda: np.zeros(self.n))
+        self.n = instance["locs"].shape[0]
+        # Q_A[current][next, flag of next]
+        self.Q_A = defaultdict(lambda: np.zeros((self.n, 2)))
+        self.Q_B = defaultdict(lambda: np.zeros((self.n, 2)))
 
     # ---- RL4CO environment ----
     def reset(self):
-        self.td = self.env.reset(TensorDict({"locs": self.locs.unsqueeze(0)}, batch_size=[1]))
+        self.td = self.env.reset(self.instance.unsqueeze(0))
         return self.step(0)[0]  # every tour starts at city 0
 
     def step(self, action):
@@ -34,10 +35,14 @@ class DoubleQLearning:
         return self.get_state(self.td), self.td["step_reward"].item(), self.td["done"].item()
 
     def get_state(self, td, b=0):
-        """(current city, visited cities) of instance b of an RL4CO TensorDict."""
+        """(current city, visited cities, traffic flags) of instance b of an RL4CO TensorDict."""
         current = int(td["current_node"][b])
         visited = tuple(int(v) for v in ~td["action_mask"][b])
-        return (current, visited)
+        flags = tuple(int(f) for f in td["traffic"][b])
+        return (current, visited, flags)
+
+    def q_values(self, Q, state):
+        return Q[state[0]][np.arange(self.n), state[2]]
 
     def train_episode(self):
         state = self.reset()
@@ -54,9 +59,11 @@ class DoubleQLearning:
                 target = reward
             else:
                 unvisited = np.flatnonzero(np.logical_not(next_state[1]))
-                best_next = unvisited[np.argmax(Q_update[next_state][unvisited])]
-                target = reward + self.options.gamma * Q_other[next_state][best_next]
-            Q_update[state][action] += self.options.alpha * (target - Q_update[state][action])
+                best_next = unvisited[np.argmax(self.q_values(Q_update, next_state)[unvisited])]
+                target = reward + self.options.gamma * self.q_values(Q_other, next_state)[best_next]
+            q = Q_update[state[0]]  # entry [action, flag of action] is updated
+            flag = state[2][action]
+            q[action, flag] += self.options.alpha * (target - q[action, flag])
 
             if done:
                 break
@@ -65,7 +72,7 @@ class DoubleQLearning:
     def create_greedy_policy(self):
         def policy_fn(state):
             unvisited = np.flatnonzero(np.logical_not(state[1]))
-            q = self.Q_A[state] + self.Q_B[state]
+            q = self.q_values(self.Q_A, state) + self.q_values(self.Q_B, state)
             return unvisited[np.argmax(q[unvisited])]
 
         return policy_fn
@@ -75,7 +82,7 @@ class DoubleQLearning:
         unvisited = np.flatnonzero(np.logical_not(state[1]))
         probs = np.zeros(self.n)
         probs[unvisited] = self.options.epsilon / len(unvisited)
-        q = self.Q_A[state] + self.Q_B[state]
+        q = self.q_values(self.Q_A, state) + self.q_values(self.Q_B, state)
         best = unvisited[np.argmax(q[unvisited])]
         probs[best] += 1 - self.options.epsilon
         return probs

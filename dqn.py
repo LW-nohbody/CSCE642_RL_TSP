@@ -47,7 +47,7 @@ class DQN:
         # Set up the optimizer
         self.optimizer = AdamW(self.model.parameters(), lr=self.options.alpha, amsgrad=True)
         # Define the loss function
-        self.loss_fn = nn.SmoothL1Loss()
+        self.loss_fn = nn.MSELoss()
 
         # Freeze target network parameters
         for p in self.target_model.parameters():

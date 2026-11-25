@@ -4,6 +4,7 @@ Stochastic-traffic TSP environment, built on RL4CO's TSPEnv
 What it adds to RL4CO's TSP:
   * Every city i has a traffic probability p_i and a delay factor f_i
     (by default p_i = 0.5 and f_i = 1.1 for every city; pass ranges to make them per-city).
+    To keep p_i and f_i fixed for a map, pass them in the reset TensorDict ("traffic_prob", "delay_factor").
   * Every city has a traffic flag, which starts delayed with probability p_i.
   * After every action, each unvisited city may change its flag (about 10% per step), at rates
     chosen so that city i is delayed a fraction p_i of the time.
@@ -80,12 +81,19 @@ class StochasticTSPEnv(TSPEnv):
         available = torch.ones((*batch_size, num_loc), dtype=torch.bool, device=device)
         i = torch.zeros((*batch_size, 1), dtype=torch.int64, device=device)
 
-        # per-city traffic probability, delay factor and starting traffic flags
+        # per-city traffic probability and delay factor: the map's own values if passed in, else new random ones
         shape = (*batch_size, num_loc)
         lo, hi = self.traffic_prob_range
-        traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
+        if "traffic_prob" in td.keys():
+            traffic_prob = td["traffic_prob"]
+        else:
+            traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
         lo, hi = self.delay_factor_range
-        delay_factor = lo + (hi - lo) * torch.rand(shape, device=device)
+        if "delay_factor" in td.keys():
+            delay_factor = td["delay_factor"]
+        else:
+            delay_factor = lo + (hi - lo) * torch.rand(shape, device=device)
+        # starting traffic flags (new every episode)
         traffic = torch.rand(shape, device=device) < traffic_prob
         zeros = torch.zeros(batch_size, dtype=torch.float32, device=device)
 
