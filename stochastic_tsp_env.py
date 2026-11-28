@@ -29,8 +29,8 @@ class StochasticTSPEnv(TSPEnv):
         self,
         generator: TSPGenerator = None,
         reward_type: str = "negative",  # "negative" or "inverse"
-        flip_prob: float = 0.1,  # chance per step that a city's flag changes (when p_i = 0.5)
-        delay_prob: float = 0.5,  # chance that a delayed city actually costs more
+        flip_prob: float = 0.5,  # chance per step that a city's flag changes (when p_i = 0.5)
+        delay_prob: float = 1.0,  # chance that a delayed city actually costs more
         traffic_prob_range: tuple = (0.5, 0.5),  # p_i ~ U[lo, hi]
         delay_factor_range: tuple = (1.1, 1.1),  # f_i ~ U[lo, hi]
         **kwargs,
@@ -45,8 +45,9 @@ class StochasticTSPEnv(TSPEnv):
     @staticmethod
     def flip_rates(td):
         """Chance per step that a clear city becomes delayed, and that a delayed city clears."""
-        r, p = td["flip_prob"], td["traffic_prob"]
-        return 2 * r * p, 2 * r * (1 - p)
+        # r, p = td["flip_prob"], td["traffic_prob"]
+        # return 2 * r * p, 2 * r * (1 - p)
+        return td["flip_prob"], td["flip_prob"]
 
     @staticmethod
     def expected_dist(td, delay_prob=0.5, traffic_aware=True):
@@ -83,11 +84,15 @@ class StochasticTSPEnv(TSPEnv):
 
         # per-city traffic probability and delay factor: the map's own values if passed in, else new random ones
         shape = (*batch_size, num_loc)
-        lo, hi = self.traffic_prob_range
-        if "traffic_prob" in td.keys():
-            traffic_prob = td["traffic_prob"]
+        # lo, hi = self.traffic_prob_range
+        # if "traffic_prob" in td.keys():
+        #     traffic_prob = td["traffic_prob"]
+        # else:
+        #     traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
+        if "flip_prob" in td.keys():
+            traffic_prob = td["flip_prob"]
         else:
-            traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
+            traffic_prob = self.flip_prob
         lo, hi = self.delay_factor_range
         if "delay_factor" in td.keys():
             delay_factor = td["delay_factor"]
@@ -106,7 +111,7 @@ class StochasticTSPEnv(TSPEnv):
                 "action_mask": available,  # True = not visited yet
                 "reward": torch.zeros((*batch_size, 1), dtype=torch.float32, device=device),
                 "traffic": traffic,
-                "traffic_prob": traffic_prob,
+                "traffic_prob": torch.full(shape, float(traffic_prob), device=device),
                 "delay_factor": delay_factor,
                 "flip_prob": torch.full(shape, float(self.flip_prob), device=device),
                 "tour_cost": zeros,  # realised tour length so far
