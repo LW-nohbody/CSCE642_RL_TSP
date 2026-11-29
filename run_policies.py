@@ -80,10 +80,6 @@ def main():
     test_maps = env.reset(generator(batch_size=[n_maps])).select("locs", "traffic_prob", "delay_factor")
     eval_seed = 10_000 * map_seed  # tour on map i uses seed eval_seed + i: same traffic for every method
 
-    # training seed
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
-    random.seed(args.seed)
     results = {}
     curves = []  # (method, map, episode, training tour length)
 
@@ -99,6 +95,10 @@ def main():
         results[name] = [run_tour(env, instance, policy, eval_seed + i) for i, instance in enumerate(test_maps)]
 
     # ---- Double Q: one agent per test map ----
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    random.seed(args.seed)
+    
     results["double_q"] = []
     for i, instance in enumerate(test_maps[:dq_maps]):
         agent = DoubleQLearning(env, instance, SimpleNamespace(alpha=0.1, gamma=0.9, epsilon=1.0))
@@ -112,6 +112,9 @@ def main():
 
     # ---- DQN and Double DQN: training on random maps, test on the test maps ----
     for name, double in [("dqn", False), ("double_dqn", True)]:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
+        random.seed(args.seed)
         options = SimpleNamespace(layers=[256, 256], alpha=1e-3, gamma=0.99, epsilon=1.0, batch_size=64,
                                   replay_memory_size=50000, update_target_estimator_every=500, double=double)
         agent = DQN(env, generator, options)
@@ -127,6 +130,9 @@ def main():
 
     # ---- REINFORCE (from RL4CO): attention model trained on random maps ----
     # The stock RL4CO model only sees city coordinates, not the traffic flags.
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    random.seed(args.seed)
     policy = AttentionModelPolicy(env_name=env.name, num_encoder_layers=3)
     model = REINFORCE(env, policy, baseline="rollout", batch_size=512, train_data_size=reinforce_data,
                       val_data_size=1_000, optimizer_kwargs={"lr": 1e-4})
