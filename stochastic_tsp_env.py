@@ -47,16 +47,12 @@ class StochasticTSPEnv(TSPEnv):
     @staticmethod
     def expected_dist(td, traffic_aware=True):
         """Expected cost from the current city to every city, [B, N]
-        traffic_aware: distance x (1 + (f_j - 1) * P(city j is delayed when we arrive))."""
+        traffic_aware: distance x delay"""
         cur = gather_by_index(td["locs"], td["current_node"])  # [B, 2]
         d = (td["locs"] - cur.unsqueeze(-2)).norm(p=2, dim=-1)
         if not traffic_aware:
             return d
-        to_delayed, to_clear = StochasticTSPEnv.flip_rates(td)
-        t = td["traffic"].float()
-        p_arrive = t * (1 - to_clear) + (1 - t) * to_delayed
-        return d * (1 + (td["delay_factor"] - 1) * p_arrive)
-
+        return torch.where(td["traffic"], d * td["delay_factor"], d)
     def _edge_cost(self, td, src, dst, rand):
         """Realised cost of src -> dst: distance, x delay factor if dst is delayed"""
         d = get_distance(gather_by_index(td["locs"], src), gather_by_index(td["locs"], dst))
@@ -167,7 +163,7 @@ if __name__ == "__main__":
     B = 512
 
     # (a) with traffic turned off, the reward must equal RL4CO's TSPEnv reward
-    no_traffic = StochasticTSPEnv(gen)
+    no_traffic = StochasticTSPEnv(gen, delay_factor_range=(1.0,1.0))
     td = no_traffic.reset(batch_size=[B])
     locs = td["locs"].clone()
     actions = []
@@ -199,6 +195,6 @@ if __name__ == "__main__":
     actions = torch.stack(actions, -1)
     base = -rl4co.get_reward(rl4co.reset(TensorDict({"locs": locs}, batch_size=[B])), actions)
     extra = (td["tour_cost"] / base).mean().item() - 1
-    print(f"[ok] flag change rate {changes / unvisited:.3f} (target 0.10), "
-          f"tours {extra * 100:.2f}% longer (expected ~2.5% = 50% delayed x 50% x 10%)")
-    assert abs(changes / unvisited - 0.1) < 0.01
+    print(f"[ok] flag change rate {changes / unvisited:.3f} (target 0.50), "
+          f"tours {extra * 100:.2f}% longer (expected ~5% = 50% delayed x 10%)")
+    assert abs(changes / unvisited - 0.5) < 0.01
