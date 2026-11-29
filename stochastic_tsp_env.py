@@ -29,7 +29,7 @@ class StochasticTSPEnv(TSPEnv):
         self,
         generator: TSPGenerator = None,
         reward_type: str = "negative",  # "negative" or "inverse"
-        flip_prob: float = 0.5,  # chance per step that a city's flag changes (when p_i = 0.5)
+        # flip_prob: float = 0.5,  # chance per step that a city's flag changes (when p_i = 0.5)
         delay_prob: float = 1.0,  # chance that a delayed city actually costs more
         traffic_prob_range: tuple = (0.5, 0.5),  # p_i ~ U[lo, hi]
         delay_factor_range: tuple = (1.1, 1.1),  # f_i ~ U[lo, hi]
@@ -37,7 +37,7 @@ class StochasticTSPEnv(TSPEnv):
     ):
         super().__init__(generator=generator, **kwargs)
         self.reward_type = reward_type
-        self.flip_prob = flip_prob
+        # self.flip_prob = flip_prob
         self.delay_prob = delay_prob
         self.traffic_prob_range = traffic_prob_range
         self.delay_factor_range = delay_factor_range
@@ -47,7 +47,8 @@ class StochasticTSPEnv(TSPEnv):
         """Chance per step that a clear city becomes delayed, and that a delayed city clears."""
         # r, p = td["flip_prob"], td["traffic_prob"]
         # return 2 * r * p, 2 * r * (1 - p)
-        return td["flip_prob"], td["flip_prob"]
+        p = td["traffic_prob"]
+        return p, (1 - p)
 
     @staticmethod
     def expected_dist(td, delay_prob=0.5, traffic_aware=True):
@@ -84,15 +85,12 @@ class StochasticTSPEnv(TSPEnv):
 
         # per-city traffic probability and delay factor: the map's own values if passed in, else new random ones
         shape = (*batch_size, num_loc)
-        # lo, hi = self.traffic_prob_range
-        # if "traffic_prob" in td.keys():
-        #     traffic_prob = td["traffic_prob"]
-        # else:
-        #     traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
-        if "flip_prob" in td.keys():
-            traffic_prob = td["flip_prob"]
+        lo, hi = self.traffic_prob_range
+        if "traffic_prob" in td.keys():
+            traffic_prob = td["traffic_prob"]
         else:
-            traffic_prob = self.flip_prob
+            traffic_prob = lo + (hi - lo) * torch.rand(shape, device=device)
+        
         lo, hi = self.delay_factor_range
         if "delay_factor" in td.keys():
             delay_factor = td["delay_factor"]
@@ -111,9 +109,9 @@ class StochasticTSPEnv(TSPEnv):
                 "action_mask": available,  # True = not visited yet
                 "reward": torch.zeros((*batch_size, 1), dtype=torch.float32, device=device),
                 "traffic": traffic,
-                "traffic_prob": torch.full(shape, float(traffic_prob), device=device),
+                "traffic_prob": traffic_prob,
                 "delay_factor": delay_factor,
-                "flip_prob": torch.full(shape, float(self.flip_prob), device=device),
+                # "flip_prob": torch.full(shape, float(self.flip_prob), device=device),
                 "tour_cost": zeros,  # realised tour length so far
                 "ep_return": zeros.clone(),  # sum of rewards so far
                 "step_reward": zeros.clone(),  # reward of the last step
@@ -175,7 +173,8 @@ if __name__ == "__main__":
     B = 512
 
     # (a) with traffic turned off, the reward must equal RL4CO's TSPEnv reward
-    no_traffic = StochasticTSPEnv(gen, flip_prob=0.0, delay_prob=0.0)
+    # no_traffic = StochasticTSPEnv(gen, flip_prob=0.0, delay_prob=0.0)
+    no_traffic = StochasticTSPEnv(gen, delay_prob=0.0)
     td = no_traffic.reset(batch_size=[B])
     locs = td["locs"].clone()
     actions = []
