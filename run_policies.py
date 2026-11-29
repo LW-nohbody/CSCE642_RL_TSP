@@ -112,7 +112,7 @@ def main():
 
     # ---- DQN and Double DQN: training on random maps, test on the test maps ----
     for name, double in [("dqn", False), ("double_dqn", True)]:
-        options = SimpleNamespace(layers=[256, 128, 256], alpha=1e-3, gamma=0.99, epsilon=1.0, batch_size=64,
+        options = SimpleNamespace(layers=[256, 256], alpha=1e-3, gamma=0.99, epsilon=1.0, batch_size=64,
                                   replay_memory_size=50000, update_target_estimator_every=500, double=double)
         agent = DQN(env, generator, options)
         for ep in range(args.dqn_episodes):
