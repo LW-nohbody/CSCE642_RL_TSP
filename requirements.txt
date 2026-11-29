@@ -1,1 +1,4 @@
 rl4co
+pandas
+torch
+numpy
