@@ -53,7 +53,7 @@ class StochasticTSPEnv(TSPEnv):
         if not traffic_aware:
             return d
         return torch.where(td["traffic"], d * td["delay_factor"], d)
-    def _edge_cost(self, td, src, dst, rand):
+    def _edge_cost(self, td, src, dst):
         """Realised cost of src -> dst: distance, x delay factor if dst is delayed"""
         d = get_distance(gather_by_index(td["locs"], src), gather_by_index(td["locs"], dst))
         delayed = gather_by_index(td["traffic"], dst).bool()
@@ -118,8 +118,7 @@ class StochasticTSPEnv(TSPEnv):
         B, N = td["action_mask"].shape
 
         # 1) cost and reward of the edge prev_node -> action (none on the first pick)
-        rand = torch.rand((B, 2), device=td.device)
-        cost = self._edge_cost(td, prev_node, action, rand[:, 0])
+        cost = self._edge_cost(td, prev_node, action)
         cost = torch.where(is_first, torch.zeros_like(cost), cost)
         reward = torch.where(is_first, torch.zeros_like(cost), self._edge_reward(cost))
 
@@ -128,7 +127,7 @@ class StochasticTSPEnv(TSPEnv):
         done = available.sum(-1) == 0
 
         # 3) once every city is visited, add the closing edge back to the first city
-        close = self._edge_cost(td, action, first_node, rand[:, 1])
+        close = self._edge_cost(td, action, first_node)
         reward = reward + torch.where(done, self._edge_reward(close), torch.zeros_like(close))
         cost = cost + torch.where(done, close, torch.zeros_like(close))
 
