@@ -14,11 +14,10 @@ class GreedyPolicy:
                          (see StochasticTSPEnv.expected_dist).
     """
 
-    def __init__(self, traffic_aware: bool = False, delay_prob=0.5):
+    def __init__(self, traffic_aware: bool = False):
         self.traffic_aware = traffic_aware
-        self.delay_prob = delay_prob
 
     def __call__(self, td):
-        cost = StochasticTSPEnv.expected_dist(td, self.delay_prob, self.traffic_aware)
+        cost = StochasticTSPEnv.expected_dist(td, self.traffic_aware)
         cost[~td["action_mask"]] = float("inf")  # visited cities can't be chosen
         return torch.argmin(cost, dim=1)

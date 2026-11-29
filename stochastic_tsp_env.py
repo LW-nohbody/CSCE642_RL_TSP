@@ -29,31 +29,25 @@ class StochasticTSPEnv(TSPEnv):
         self,
         generator: TSPGenerator = None,
         reward_type: str = "negative",  # "negative" or "inverse"
-        # flip_prob: float = 0.5,  # chance per step that a city's flag changes (when p_i = 0.5)
-        delay_prob: float = 1.0,  # chance that a delayed city actually costs more
-        traffic_prob_range: tuple = (0.5, 0.5),  # p_i ~ U[lo, hi]
+        traffic_prob_range: tuple = (0.5, 0.5),  # p_i ~ U[lo, hi] # per city prob that traffic flag changes
         delay_factor_range: tuple = (1.1, 1.1),  # f_i ~ U[lo, hi]
         **kwargs,
     ):
         super().__init__(generator=generator, **kwargs)
         self.reward_type = reward_type
-        # self.flip_prob = flip_prob
-        self.delay_prob = delay_prob
         self.traffic_prob_range = traffic_prob_range
         self.delay_factor_range = delay_factor_range
 
     @staticmethod
     def flip_rates(td):
         """Chance per step that a clear city becomes delayed, and that a delayed city clears."""
-        # r, p = td["flip_prob"], td["traffic_prob"]
-        # return 2 * r * p, 2 * r * (1 - p)
         p = td["traffic_prob"]
         return p, (1 - p)
 
     @staticmethod
-    def expected_dist(td, delay_prob=0.5, traffic_aware=True):
+    def expected_dist(td, traffic_aware=True):
         """Expected cost from the current city to every city, [B, N]
-        traffic_aware: distance x (1 + delay_prob * (f_j - 1) * P(city j is delayed when we arrive))."""
+        traffic_aware: distance x (1 + (f_j - 1) * P(city j is delayed when we arrive))."""
         cur = gather_by_index(td["locs"], td["current_node"])  # [B, 2]
         d = (td["locs"] - cur.unsqueeze(-2)).norm(p=2, dim=-1)
         if not traffic_aware:
@@ -61,12 +55,12 @@ class StochasticTSPEnv(TSPEnv):
         to_delayed, to_clear = StochasticTSPEnv.flip_rates(td)
         t = td["traffic"].float()
         p_arrive = t * (1 - to_clear) + (1 - t) * to_delayed
-        return d * (1 + delay_prob * (td["delay_factor"] - 1) * p_arrive)
+        return d * (1 + (td["delay_factor"] - 1) * p_arrive)
 
     def _edge_cost(self, td, src, dst, rand):
-        """Realised cost of src -> dst: distance, x delay factor if dst is delayed and rand < delay_prob."""
+        """Realised cost of src -> dst: distance, x delay factor if dst is delayed"""
         d = get_distance(gather_by_index(td["locs"], src), gather_by_index(td["locs"], dst))
-        delayed = gather_by_index(td["traffic"], dst).bool() & (rand < self.delay_prob)
+        delayed = gather_by_index(td["traffic"], dst).bool()
         return torch.where(delayed, d * gather_by_index(td["delay_factor"], dst), d)
 
     def _edge_reward(self, cost):
@@ -127,25 +121,25 @@ class StochasticTSPEnv(TSPEnv):
         first_node = torch.where(is_first, action, td["first_node"])
         B, N = td["action_mask"].shape
 
-        # 1) traffic changes for every unvisited city (including the chosen one, before we arrive)
-        to_delayed, to_clear = self.flip_rates(td)
-        change = torch.rand((B, N), device=td.device) < torch.where(td["traffic"], to_clear, to_delayed)
-        td.set("traffic", td["traffic"] ^ (change & td["action_mask"]))
-
-        # 2) cost and reward of the edge prev_node -> action (none on the first pick)
+        # 1) cost and reward of the edge prev_node -> action (none on the first pick)
         rand = torch.rand((B, 2), device=td.device)
         cost = self._edge_cost(td, prev_node, action, rand[:, 0])
         cost = torch.where(is_first, torch.zeros_like(cost), cost)
         reward = torch.where(is_first, torch.zeros_like(cost), self._edge_reward(cost))
 
-        # 3) mark the chosen city as visited
+        # 2) mark the chosen city as visited
         available = td["action_mask"].scatter(-1, action.unsqueeze(-1), 0)
         done = available.sum(-1) == 0
 
-        # 4) once every city is visited, add the closing edge back to the first city
+        # 3) once every city is visited, add the closing edge back to the first city
         close = self._edge_cost(td, action, first_node, rand[:, 1])
         reward = reward + torch.where(done, self._edge_reward(close), torch.zeros_like(close))
         cost = cost + torch.where(done, close, torch.zeros_like(close))
+
+        # 4) traffic changes for every unvisited city (including the chosen one)
+        to_delayed, to_clear = self.flip_rates(td)
+        change = torch.rand((B, N), device=td.device) < torch.where(td["traffic"], to_clear, to_delayed)
+        td.set("traffic", td["traffic"] ^ (change & td["action_mask"]))
 
         td.update(
             {
@@ -173,8 +167,7 @@ if __name__ == "__main__":
     B = 512
 
     # (a) with traffic turned off, the reward must equal RL4CO's TSPEnv reward
-    # no_traffic = StochasticTSPEnv(gen, flip_prob=0.0, delay_prob=0.0)
-    no_traffic = StochasticTSPEnv(gen, delay_prob=0.0)
+    no_traffic = StochasticTSPEnv(gen)
     td = no_traffic.reset(batch_size=[B])
     locs = td["locs"].clone()
     actions = []
