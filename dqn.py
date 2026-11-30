@@ -41,7 +41,7 @@ class DQN:
         # update_target_estimator_every, double
         self.n = generator.num_loc
         # Create Q-network
-        self.model = QFunction(7 * self.n, self.n, self.options.layers)
+        self.model = QFunction(8 * self.n, self.n, self.options.layers)
         # Create target Q-network
         self.target_model = deepcopy(self.model)
         # Set up the optimizer
@@ -79,7 +79,8 @@ class DQN:
                 F.one_hot(td["current_node"][b], self.n).float(),
                 td["traffic"][b].float(),
                 td["traffic_prob"][b].float(),
-                td["delay_factor"][b].float() - 1,
+                td["delay_factor"][b].float() - 1,,
+                self.env.expected_dist(td)[b]
             ]
         )
         return state.cpu().numpy(), td["action_mask"][b].cpu().numpy().copy()
