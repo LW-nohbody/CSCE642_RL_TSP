@@ -1,10 +1,21 @@
 # CSCE642_RL_TSP
-Using Double Q Learning to solve TSP with uncertain costs between nodes
+Compare multiple RL algorithms, Double Q-Learning, DQN, Double DQN, and REINFORCE to solve TSP with uncertain costs between nodes
 
-Each run runs all policies. can set -dq-episodes, --dqn-episodes, --reinforce-epochs,--reward (negative,inverse)
+## Setup ##
+Create a python virtual environment with: python3 -m venv .venv
 
-quick run : python run_policies.py --quick
+Start the virtual environment with source [path to .venv]/.venv/bin/activate
 
-validation: python run_polciies.py --validate
+Install dependencies with pip3 install -r [path to requirements.txt]/requirements.txt
 
-test: python run_policies with different --seed for error bars.
+## Running ## 
+Run using python3 run_policies.py [--reward] <negative, inverse> [--seed] [--validate] [--dq-epsiodes] [--dqn-episodes] [--reinforce-epochs] [--quick]
+Will run all polcies on multiple TSP graphs that are randomly generated with AI4CO's RL4CO's TSPGenerator class.
+Options:
+    --reward: specifies what reward type to use: negative or inverse. If negative, reward are the negative sum of distances between nodes. If inverse, rewards are the sum of the inverse of the distances between nodes
+    --seed: specified random generation seed for training
+    --validation: Use the validation maps
+    --dq-episodes: How many episodes for Double Q Learning to run on each map
+    --dqn-episodes: How many episodes for DQN and Double DQN to run on each map
+    --reinforce-epochs: How many epochs REINFORCE should train for
+    --quick: Run each policy for a short period of time, to get a starting estimate of each's performance
