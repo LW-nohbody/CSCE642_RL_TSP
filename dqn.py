@@ -79,7 +79,7 @@ class DQN:
                 F.one_hot(td["current_node"][b], self.n).float(),
                 td["traffic"][b].float(),
                 td["traffic_prob"][b].float(),
-                td["delay_factor"][b].float() - 1,,
+                td["delay_factor"][b].float() - 1,
                 self.env.expected_dist(td)[b]
             ]
         )
