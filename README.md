@@ -10,7 +10,7 @@ Install dependencies with `pip3 install -r [path to requirements.txt]/requiremen
 
 ## Running ## 
 Run using `python3 run_policies.py [--reward] <negative, inverse> [--seed] [--validate] [--dq-epsiodes] [--dqn-episodes] [--reinforce-epochs] [--quick]`  
-Or you can run with `run_policies [--reward] <negative, inverse> [--seed] [--validate] [--dq-epsiodes] [--dqn-episodes] [--reinforce-epochs] [--quick]` using the run_policies executable located in the dist folder, which won't require the setup steps  
+Or you can run with `run_policies [--reward] <negative, inverse> [--seed] [--validate] [--dq-epsiodes] [--dqn-episodes] [--reinforce-epochs] [--quick]` using the run_policies executable located in the dist/run_policies folder, which won't require the setup steps but will require it to be run with the Linux OS (WSL will also work)  
 Will run all polcies on multiple TSP graphs that are randomly generated with AI4CO's RL4CO's TSPGenerator class.  
     <li> --reward: specifies what reward type to use: negative or inverse. If negative, reward are the negative sum of distances between nodes. If inverse, rewards are the sum of the inverse of the distances between nodes
     <li> --seed: specified random generation seed for training
