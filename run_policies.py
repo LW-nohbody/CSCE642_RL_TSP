@@ -60,7 +60,7 @@ def main():
     parser.add_argument("--validate", action="store_true", help="use the validation maps (for tuning)")
     parser.add_argument("--dq-episodes", type=int, default=1500, help="Double Q episodes per map")
     parser.add_argument("--dqn-episodes", type=int, default=10000)
-    parser.add_argument("--reinforce-epochs", type=int, default=20)
+    parser.add_argument("--reinforce-epochs", type=int, default=5)
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
     n_maps, dq_maps, reinforce_data = TEST_MAPS, DQ_MAPS, REINFORCE_DATA
@@ -101,7 +101,7 @@ def main():
     
     results["double_q"] = []
     for i, instance in enumerate(test_maps[:dq_maps]):
-        agent = DoubleQLearning(env, instance, SimpleNamespace(alpha=0.1, gamma=0.9, epsilon=1.0))
+        agent = DoubleQLearning(env, instance, SimpleNamespace(alpha=0.1, gamma=0.3, epsilon=1.0))
         for ep in range(args.dq_episodes):
             agent.options.epsilon = max(0.05, 1 - ep / (0.7 * args.dq_episodes))  # linear decay to 0.05
             agent.train_episode()
@@ -115,7 +115,7 @@ def main():
         torch.manual_seed(args.seed)
         np.random.seed(args.seed)
         random.seed(args.seed)
-        options = SimpleNamespace(layers=[256, 256], alpha=1e-3, gamma=0.99, epsilon=1.0, batch_size=64,
+        options = SimpleNamespace(layers=[256, 256], alpha=1e-4, gamma=0.5, epsilon=1.0, batch_size=64,
                                   replay_memory_size=50000, update_target_estimator_every=500, double=double)
         agent = DQN(env, generator, options)
         for ep in range(args.dqn_episodes):
